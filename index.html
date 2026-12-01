@@ -375,12 +375,13 @@ async function readMd(file){MD.file=file;if(!sample){mdState('Lecture automatiqu
   MD.msg='✓ Lu, vérifie le score et les équipes.';render()}
  catch(e){mdState(errTxt(e))}}
 const hkCard=k=>`<div class="card"><h3>Webhook Discord</h3><input class="nt" type="password" data-hk="${k}" placeholder="https://discord.com/api/webhooks/…" value="${esc(C.hk[k]||'')}"><p class="mt" style="text-align:left">${C.hk[k]?'✅ Webhook enregistré (visible par toi seul).':'Colle l’URL du webhook du salon pour envoyer directement.'}</p></div>`;
+const PING_ROLE='1574397406076862594',PING='<@&'+PING_ROLE+'>',AM={parse:[],roles:[PING_ROLE]};
 async function sendHook(url,content,blob,name,embed){if(!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url||''))return{ok:false,why:'nohook'};
  let why='net';
- try{let r;if(blob){const e=embed?Object.assign({},embed,{image:{url:'attachment://'+name}}):null,pj={attachments:[{id:0,filename:name}]};if(e)pj.embeds=[e];else pj.content=content;const f=new FormData();f.append('payload_json',JSON.stringify(pj));f.append('files[0]',blob,name);r=await fetch(url,{method:'POST',body:f})}
-  else r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(embed?{embeds:[embed]}:{content})});
+ try{let r;if(blob){const e=embed?Object.assign({},embed,{image:{url:'attachment://'+name}}):null,pj={attachments:[{id:0,filename:name}],content:PING,allowed_mentions:AM};if(e)pj.embeds=[e];else pj.content=PING+'\n'+content;const f=new FormData();f.append('payload_json',JSON.stringify(pj));f.append('files[0]',blob,name);r=await fetch(url,{method:'POST',body:f})}
+  else r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(embed?{content:PING,allowed_mentions:AM,embeds:[embed]}:{content:PING+'\n'+content,allowed_mentions:AM})});
   if(r.ok)return{ok:true};why='http'+r.status}catch(e){}
- if(mcp){try{await mcp.callTool('Zapier','execute_zapier_write_action',{selected_api:'WebHookCLIAPI',action:'post',tool_name:'webhooks_by_zapier_post',params:{url,payload_type:'json',data:{content},extract_variables:'no'}});return{ok:true,txt:!!blob,plain:true}}catch(e){why+=' / zapier-'+((e&&e.code)||'err')}}
+ if(mcp){try{await mcp.callTool('Zapier','execute_zapier_write_action',{selected_api:'WebHookCLIAPI',action:'post',tool_name:'webhooks_by_zapier_post',params:{url,payload_type:'json',data:{content:PING+'\n'+content},extract_variables:'no'}});return{ok:true,txt:!!blob,plain:true}}catch(e){why+=' / zapier-'+((e&&e.code)||'err')}}
  return{ok:false,why}}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e2){return false}}}
 async function saveBlob(name,blob){if(dl){try{await dl.save({filename:name,data:blob});return true}catch(e){return false}}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return true}
