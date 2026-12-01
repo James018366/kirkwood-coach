@@ -173,17 +173,53 @@ function vRk(){const R=rankList(),med=['🥇','🥈','🥉'],txt=rkTxt==null?rkM
  return`<div class="card"><h3>Screens de stats</h3><label class="drop" id="drop">📷 Dépose le screen du tableau de stats (tous les joueurs d’un coup, ou un par joueur), clique ici ou colle avec Ctrl+V<input type="file" id="rpf" accept="image/*" multiple hidden></label><div id="rpl"></div></div>`+tb+`<div class="card"><h3>Message Discord</h3><textarea id="rkmsg" rows="${Math.min(16,R.length+6)}"${R.length?'':' disabled'}>${esc(txt)}</textarea><div class="bar" style="margin-top:10px"><button class="b" data-act="rkreg">Régénérer</button><button class="b" data-act="rkval"${R.length?'':' disabled'}>✅ Valider l’envoi</button><button class="x" data-act="rkclr">${pend==='rkclr'?'Confirmer ?':'Vider le classement'}</button></div><p class="mt" id="rknt" style="text-align:left"></p><p class="mt" style="text-align:left">Classement : note moyenne, puis buts + passes décisives. « Valider » envoie le message sur Discord (sinon il est copié).</p></div>`+hkCard('rk')}
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/\bmvp\b/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const ALIAS={natureza:'rio'};
-function matchPl(nom){let x=nrm(nom);x=ALIAS[x]||x;if(!x)return null;const tk=x.split(' ');let p=P.players.find(p=>nrm(p.n)===x);if(!p)p=P.players.find(p=>{const y=nrm(p.n);return y.length>2&&tk.includes(y)});return p||null}
-function renderRp(){const el=$('rpl');if(!el)return;el.innerHTML=RP.map(it=>{const stt=it.st==='read'?'🔎 Lecture…':it.st==='ok'?'✓ Lu : vérifie les lignes cochées':it.st==='err'?esc(it.err):'⏳ En attente';
+function matchPl(nom){let x=nrm(nom);x=ALIAS[x]||x;if(!x)return null;const tk=x.split(' ');let p=P.players.find(p=>nrm(p.n)===x);if(!p)p=P.players.find(p=>{const y=nrm(p.n);return y.length>2&&tk.includes(y)});if(!p){const lv=(a,b)=>{const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let pr=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,pr+(a[i-1]===b[j-1]?0:1));pr=t}}return m[b.length]};
+ let bd=3,bp=null,tie=false;P.players.forEach(q=>{const y=nrm(q.n);if(y.length<4)return;tk.concat([x]).forEach(w=>{if(w.length<4)return;const d=lv(w,y);if(d<bd){bd=d;bp=q;tie=false}else if(d===bd&&bp&&bp!==q)tie=true})});if(bp&&!tie&&bd<=2)p=bp}
+ return p||null}
+function renderRp(){const el=$('rpl');if(!el)return;el.innerHTML=RP.map(it=>{const stt=it.st==='read'?'🔎 Lecture…':it.st==='ok'?(it.mode==='ocr'?'⚠️ Lecture automatique approximative : compare avec le screen et corrige les chiffres, surtout la note':'✓ Lu : vérifie les lignes cochées'):it.st==='err'?esc(it.err):'⏳ En attente';
  const rows=(it.rows||[]).map((r,i)=>`<tr><td><input type="checkbox" data-rp="${it.id}" data-r="${i}" data-f="inc"${r.inc?' checked':''}></td><td style="text-align:left"><div class="stt">${esc(r.nom||'')}</div><select data-rp="${it.id}" data-r="${i}" data-f="pid"><option value="">Joueur…</option>${popts(r.pid)}</select></td>${RF.map(f=>`<td><input style="width:50px;text-align:center;padding:4px 2px" data-rp="${it.id}" data-r="${i}" data-f="${f[0]}" value="${r.d[f[0]]==null?'':r.d[f[0]]}"></td>`).join('')}<td><input style="width:56px;text-align:center;padding:4px 2px" data-rp="${it.id}" data-r="${i}" data-f="possession" value="${esc(r.d.possession||'')}"></td></tr>`).join('');
  const n=(it.rows||[]).filter(r=>r.inc).length;
  return`<div class="rkc"><img class="th" src="${esc(it.url)}" alt=""><div class="rkb"><div class="bar"><span class="stt">${stt}</span></div>${rows?`<div class="sc"><table style="min-width:900px"><tr><th></th><th>Joueur</th>${RF.map(f=>`<th>${f[1]}</th>`).join('')}<th>Poss.</th></tr>${rows}</table></div><p class="stt">Les lignes qui ne correspondent à aucun joueur de ton effectif (adversaires, raturés) sont décochées.</p>`:''}<div class="bar"><button class="b" data-act="rpadd" data-id="${it.id}"${n?'':' disabled'}>Ajouter ${n||''} joueur${n>1?'s':''} au classement</button><button class="x" data-act="rpdel" data-id="${it.id}" title="Retirer">✕</button></div></div></div>`}).join('')}
-async function readRp(it){if(!sample){it.st='err';it.err='Lecture automatique indisponible ici : ajoute les joueurs à la main.';renderRp();return}
- it.st='read';renderRp();
- try{const d=await sample.json(PROMPT_RK,{images:it.file}),L=Array.isArray(d)?d:(d&&(d.joueurs||d.players))||(d&&d.note!=null?[d]:[]);
-  it.rows=L.filter(x=>x&&typeof x==='object').map(x=>{const p=x.barre?null:matchPl(x.nom);return{nom:x.nom||'',pid:p?p.id:'',inc:!!p,d:cleanRk(x)}});
-  it.st=it.rows.length?'ok':'err';if(!it.rows.length)it.err='Aucune ligne lue : réessaie avec une capture plus nette.'}
- catch(e){it.st='err';it.err=errTxt(e)}
+/* ---------- Lecture par OCR (sans Claude) ---------- */
+const OCR_COLS=[['b',.282],['pd',.329],['tir',.382],['tec',.434],['pt',.478],['pass',.537],['arr',.59],['int',.64],['tac',.687],['ctr',.731],['drb',.777],['poss',.83],['dist',.89],['note',.949]];
+const OCR_H={b:'B',pd:'PD',tir:'TIR',tec:'TEC',pt:'PT',pass:'PASS',arr:'ARR',int:'INT',tac:'TAC',ctr:'CTR',drb:'DRB',poss:'POSS',dist:'DIST',note:'NOTE'};
+function parseOcr(words,W,sc){
+ const ws=words.map(w=>({t:String(w.text).trim(),x:(w.bbox.x0+w.bbox.x1)/2/sc,y:(w.bbox.y0+w.bbox.y1)/2/sc,h:(w.bbox.y1-w.bbox.y0)/sc})).filter(w=>w.t).sort((a,b)=>a.y-b.y);
+ if(!ws.length)return[];
+ const hs=ws.map(w=>w.h).sort((a,b)=>a-b),mh=hs[Math.floor(hs.length/2)]||10,L=[];
+ ws.forEach(w=>{const l=L[L.length-1];if(l&&Math.abs(w.y-l.y)<mh*.6){l.w.push(w);l.y=l.w.reduce((a,b)=>a+b.y,0)/l.w.length}else L.push({y:w.y,w:[w]})});
+ L.forEach(l=>l.w.sort((a,b)=>a.x-b.x));
+ const col={};OCR_COLS.forEach(c=>col[c[0]]=c[1]*W);
+ const hd=L.find(l=>l.w.some(w=>/^joueur$/i.test(w.t.replace(/[^a-z]/gi,''))));
+ if(hd)hd.w.forEach(w=>{const t=w.t.replace(/[^a-z]/gi,'').toUpperCase();for(const k in OCR_H)if(OCR_H[k]===t&&Math.abs(w.x-col[k])<.04*W)col[k]=w.x});
+ const nx=col.b-.035*W,tol=.03*W,out=[];
+ L.forEach(l=>{if(l===hd)return;
+  let nw=l.w.find(w=>Math.abs(w.x-col.note)<tol&&/^\d{1,2}[.,]\d$/.test(w.t.replace(/[^0-9.,]/g,''))),mg=null;
+  if(!nw){const m=l.w.slice().reverse().find(w=>/^\d{3,}[.,]\d$/.test(w.t)&&w.x>col.dist-tol);if(!m)return;const q=m.t.match(/^(\d+?)(\d)[.,](\d)$/);mg={w:m,dist:+q[1],note:+(q[2]+'.'+q[3])};nw={t:q[2]+'.'+q[3],x:col.note}}
+  const nm=l.w.filter(w=>w.x<nx).map(w=>w.t).join(' ').replace(/\bmvp\b/ig,'').replace(/\(.*?\)/g,'').replace(/[|_\\]/g,'').replace(/\s+/g,' ').trim();
+  const c={};l.w.forEach(w=>{if(w.x<nx||(mg&&w===mg.w))return;let best=null,bd=1e9;for(const k in col){const d=Math.abs(w.x-col[k]);if(d<bd){bd=d;best=k}}if(bd<=tol)c[best]=(c[best]||'')+w.t});
+  const I=k=>{const m=String(c[k]||'').match(/\d+/);return m?+m[0]:0};
+  const sl=k=>{const m=String(c[k]||'').match(/(\d+)\s*\/\s*(\d+)/);return m?[+m[1],+m[2]]:[I(k),I(k)]};
+  const t=sl('tir'),p=sl('pass'),po=String(c.poss||'').match(/\d+:\d{2}/);
+  out.push({y:l.y,nom:nm,note:parseFloat(nw.t.replace(/[^0-9.,]/g,'').replace(',','.')),buts:I('b'),pd:I('pd'),cadres:t[0],tirs:t[1],tech:I('tec'),passes_ok:p[0],passes:p[1],arrets:I('arr'),inter:I('int'),tacles:I('tac'),contres:I('ctr'),dribbles:I('drb'),possession:po?po[0]:'',dist:mg?mg.dist:(I('dist')||null),barre:false})});
+ return out}
+let tessP=null;
+const loadTess=()=>tessP||(tessP=new Promise((ok,ko)=>{if(window.Tesseract)return ok(window.Tesseract);const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessP=null;ko(new Error('ocr_load'))};document.head.appendChild(s)}));
+function voteOcr(passes){const base=passes.slice().sort((a,b)=>b.length-a.length)[0];if(!base||!base.length)return[];
+ return base.map(r=>{const c={};passes.forEach(p=>{const m=p.reduce((a,x)=>!a||Math.abs(x.y-r.y)<Math.abs(a.y-r.y)?x:a,null);if(m&&Math.abs(m.y-r.y)<8&&m.note!=null&&m.note<=10)c[m.note]=(c[m.note]||0)+1});
+  const top=Object.keys(c).sort((a,b)=>c[b]-c[a]);const n=top.length&&c[top[0]]>(c[r.note]||0)?+top[0]:r.note;return Object.assign({},r,{note:n})})}
+async function ocrRead(file){const T=await loadTess(),bm=await createImageBitmap(file),sc=bm.width<1200?3:bm.width<2400?2:1,cv=document.createElement('canvas');cv.width=bm.width*sc;cv.height=bm.height*sc;const g=cv.getContext('2d');g.drawImage(bm,0,0,cv.width,cv.height);
+ const src=g.getImageData(0,0,cv.width,cv.height),w=await T.createWorker('eng'),passes=[];
+ try{await w.setParameters({tessedit_pageseg_mode:'6'});
+  for(const th of [110,90,140]){const im=new ImageData(new Uint8ClampedArray(src.data),cv.width,cv.height),d=im.data;for(let i=0;i<d.length;i+=4){const v=.299*d[i]+.587*d[i+1]+.114*d[i+2];const o=255-v>th?0:255;d[i]=d[i+1]=d[i+2]=o}g.putImageData(im,0,0);
+   const r=await w.recognize(cv);passes.push(parseOcr(r.data.words||[],bm.width,sc))}}finally{await w.terminate()}
+ return voteOcr(passes)}
+
+async function readRp(it){it.st='read';it.mode='';renderRp();let L=null;
+ if(sample){try{const d=await sample.json(PROMPT_RK,{images:it.file});L=Array.isArray(d)?d:(d&&(d.joueurs||d.players))||(d&&d.note!=null?[d]:[])}catch(e){L=null;it.err=errTxt(e)}}
+ if(!L||!L.length){try{L=await ocrRead(it.file);it.mode='ocr'}catch(e){it.st='err';it.err=(e&&e.message==='ocr_load')?'Lecture impossible (pas de connexion pour charger l’outil de lecture) : ajoute à la main.':'Lecture impossible : ajoute à la main.';renderRp();return}}
+ it.rows=L.filter(x=>x&&typeof x==='object').map(x=>{const p=x.barre?null:matchPl(x.nom);return{nom:x.nom||'',pid:p?p.id:'',inc:!!p,d:cleanRk(x)}});
+ it.st=it.rows.length?'ok':'err';if(!it.rows.length)it.err='Aucune ligne lue : réessaie avec une capture plus nette.';
  renderRp()}
 async function readAll(items){for(const it of items)await readRp(it)}
 /* ---------- Matchs (coach) ---------- */
