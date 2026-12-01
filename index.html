@@ -110,11 +110,11 @@ const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v
 const num=x=>{if(x==null||x==='')return null;const n=parseFloat(String(x).replace(',','.'));return isFinite(n)?n:null};
 const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
 const fmtD=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?m[3]+'/'+m[2]:(s||'')};
-const KH='fbee98464524387493ff8b9219ba4940f084e183f51361d6803bcfea9b73b115';let lk=false,coach=false,P=mkP(),C=mkC(),refP=null,refC=null,assets=null,sample=null,dl=null;
+const KH='fbee98464524387493ff8b9219ba4940f084e183f51361d6803bcfea9b73b115';let lk=false,coach=false,P=mkP(),C=mkC(),refP=null,refC=null,assets=null,sample=null,dl=null,mcp=null;
 let tab='eff',q='',fl='all',sk='g',sd=-1,pend='',curCp='',tm,rkTxt=null,RP=[],pk=0;
 let MD={h:0,a:1,hs:0,as:0,d:today(),comp:'Championnat',sc:'',mvp:'',vid:null,msg:''};
 const dirty=new Set();
-try{if(!window.claude){coach=localStorage.getItem('kwc')===KH;const l=JSON.parse(localStorage.getItem('kw2')||'null');if(l){P=normP(l.P);C=normC(l.C)}}}catch(e){}
+try{if(!window.claude){coach=localStorage.getItem('kwc')===KH;const l=JSON.parse(localStorage.getItem('kw2')||'null');if(l){P=normP(l.P);C=normC(l.C);[['Shai','MIL'],['Céasar','MIL']].forEach(r=>{if(!P.players.some(p=>p.n.toLowerCase()===r[0].toLowerCase()||(r[0]==='Céasar'&&/^c[eé]asar$/i.test(p.n)))){let k=P.players.length;while(P.players.some(p=>p.id==='p'+k))k++;P.players.push({id:'p'+k,n:r[0],p:r[1],c:false})}})}}}catch(e){}
 const setSt=t=>{const e=$('st');if(e)e.textContent=t};
 function save(...w){w.forEach(x=>dirty.add(x));setSt('Enregistrement…');clearTimeout(tm);tm=setTimeout(flush,500)}
 async function flush(){const ws=[...dirty];dirty.clear();try{
@@ -165,12 +165,55 @@ const PROMPT_RK=`Tu lis une capture d'écran d'un jeu de football (tableau de st
 const errTxt=e=>{const c=e&&e.code;return c==='not_granted'?'Autorisation refusée pour Claude sur cette page.':c==='rate_limited'?'Trop de demandes, réessaie dans un moment.':c==='image_rejected'?'Image refusée (type ou taille).':c==='images_unavailable'?'Lecture d’image indisponible ici.':c==='invalid_json'?'Lecture impossible, remplis à la main.':'Erreur de lecture, remplis à la main.'};
 function rankList(){const by={};C.rk.forEach(e=>{(by[e.pid]=by[e.pid]||[]).push(e)});
  return Object.keys(by).map(pid=>{const L=by[pid],pl=P.players.find(p=>p.id===pid),ns=L.map(e=>e.note).filter(x=>x!=null),sum=k=>L.reduce((a,e)=>a+(+e[k]||0),0);
-  return{pid,n:pl?pl.n:(L[0].pn||'?'),k:L.length,avg:ns.length?ns.reduce((a,b)=>a+b,0)/ns.length:null,buts:sum('buts'),pd:sum('pd')}})
+  return{pid,n:pl?pl.n:(L[0].pn||'?'),k:L.length,avg:ns.length?ns.reduce((a,b)=>a+b,0)/ns.length:null,buts:sum('buts'),pd:sum('pd'),tirs:sum('tirs'),cad:sum('cadres'),pok:sum('passes_ok'),pas:sum('passes'),inter:sum('inter'),tac:sum('tacles'),ctr:sum('contres'),drb:sum('dribbles')}})
  .sort((a,b)=>(b.avg==null?-1:b.avg)-(a.avg==null?-1:a.avg)||(b.buts+b.pd)-(a.buts+a.pd)||a.n.localeCompare(b.n))}
-function rkMsg(){const R=rankList(),med=['🥇','🥈','🥉'];return`🏆 **Classement Kirkwood — ${new Date().toLocaleDateString('fr-FR')}**\n\n`+R.map((r,i)=>`${med[i]||(i+1)+'.'} **${r.n}** — ${r.avg==null?'–':r.avg.toFixed(1)}/10 · ${r.buts} but${r.buts>1?'s':''} · ${r.pd} PD`).join('\n')+`\n\n_Coach : Cregan_`}
+const pvEmb=e=>`<div style="border-left:4px solid #e8643c;background:var(--inp);border-radius:6px;padding:10px 12px;margin-top:10px;font-size:14px"><b>${esc(e.title)}</b><div style="white-space:pre-wrap;margin-top:6px">${esc(e.description).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}</div><div class="stt" style="margin-top:8px">${esc(e.footer.text)} · aperçu de l’embed Discord</div></div>`;
+const rkEmbed=t=>({title:'🏆 Classement des joueurs',description:String(t).split('\n').filter(l=>!/^🏆/.test(l)&&!/^_Coach/.test(l)).join('\n').trim().slice(0,4000)||'—',color:0xE8643C,footer:{text:'Coach Cregan · Kirkwood'},timestamp:new Date().toISOString()});
+const mdEmbed=m=>{const T=C.teams,k=m.h===0||m.a===0,f=m.h===0?+m.hs:+m.as,a=m.h===0?+m.as:+m.hs;return{title:`⚽ ${T[m.h].n} ${m.hs} - ${m.as} ${T[m.a].n}`,description:[`📅 ${fmtD(m.d)} · ${m.comp}`,m.sc?`\n${m.sc}`:'',m.mvp?`\n⭐ **MVP** : ${m.mvp}`:''].join('').trim(),color:!k?0xE8643C:f>a?0x2E9B4F:f<a?0xDD3333:0xD49A00,footer:{text:'Coach Cregan · Kirkwood'},timestamp:new Date().toISOString()}};
+
+async function drawRk(cv,R){const W=1800,cols=6,gap=16,px=64,rows=Math.max(2,Math.ceil(R.length/cols)),cw=(W-px*2-gap*(cols-1))/cols,ch=430,top=210,H=top+rows*(ch+gap)+90;
+ cv.width=W;cv.height=H;const g=cv.getContext('2d');
+ // fond stade de jour
+ let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#4f9fe6');gr.addColorStop(.38,'#cfe7ff');gr.addColorStop(.4,'#6e8a62');gr.addColorStop(.46,'#3f9a47');gr.addColorStop(1,'#2d7a35');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.fillStyle='rgba(255,255,255,.85)';[[260,70,150,34],[420,95,110,26],[1200,60,180,38],[1500,100,120,28]].forEach(c=>{g.beginPath();g.ellipse(c[0],c[1],c[2],c[3],0,0,7);g.fill()});
+ for(let i=0;i<H;i+=70){g.fillStyle=i%140?'rgba(0,0,0,.06)':'rgba(255,255,255,.04)';g.fillRect(0,H*.46+i,W,70)}
+ g.fillStyle='rgba(8,14,40,.28)';g.fillRect(0,0,W,H);
+ const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+ // titre
+ const lg=await loadImg(KLOGO);if(lg)g.drawImage(lg,px,40,120,120);
+ g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=14;g.font='900 76px system-ui,Segoe UI,Arial,sans-serif';g.textBaseline='alphabetic';g.textAlign='left';g.fillText('CLASSEMENT KIRKWOOD',px+144,112);
+ g.font='600 30px system-ui,Segoe UI,Arial,sans-serif';g.fillStyle='#c4dc5a';g.fillText('Coach Cregan · '+new Date().toLocaleDateString('fr-FR'),px+148,156);g.shadowBlur=0;
+ // cadre
+ rr(px-18,top-18,W-px*2+36,rows*(ch+gap)+gap+20,26);g.fillStyle='rgba(255,255,255,.35)';g.fill();g.lineWidth=6;g.strokeStyle='#fff';g.stroke();
+ const medal=['#f2c230','#c9d0da','#cd8a4b'];
+ R.forEach((p,i)=>{const x=px+(i%cols)*(cw+gap),y=top+Math.floor(i/cols)*(ch+gap);
+  g.save();rr(x,y,cw,ch,14);g.clip();
+  let bg=g.createLinearGradient(x,y,x,y+ch);bg.addColorStop(0,'#ffffff');bg.addColorStop(1,'#dde3ee');g.fillStyle=bg;g.fillRect(x,y,cw,ch);
+  let rd=g.createLinearGradient(x,y,x+cw,y+ch);rd.addColorStop(0,'#e4472d');rd.addColorStop(1,'#9c1d1b');g.fillStyle=rd;g.beginPath();g.moveTo(x+cw*.42,y);g.lineTo(x+cw,y);g.lineTo(x+cw,y+ch);g.lineTo(x+cw*.02,y+ch);g.closePath();g.fill();
+  g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=5;g.beginPath();g.moveTo(x+cw*.42,y);g.lineTo(x+cw*.02,y+ch);g.stroke();
+  // nom
+  g.fillStyle='rgba(13,17,38,.92)';g.fillRect(x,y,cw,70);
+  let fs=34;g.font='800 '+fs+'px system-ui,Segoe UI,Arial,sans-serif';while(g.measureText(p.n).width>cw-24&&fs>16){fs-=2;g.font='800 '+fs+'px system-ui,Segoe UI,Arial,sans-serif'}
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(p.n,x+cw/2,y+36);
+  // rang
+  g.beginPath();g.arc(x+40,y+112,27,0,7);g.fillStyle=medal[i]||'#0d1126';g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke();
+  g.fillStyle=i<3?'#1a1a1a':'#fff';g.font='900 28px system-ui,Arial,sans-serif';g.fillText(String(i+1),x+40,y+114);
+  // note
+  const nt=p.avg==null?null:p.avg,col=nt==null?'#fff':nt>=9?'#ffd34d':nt>=7?'#7be07b':nt>=6?'#f5e85a':'#ff9a4d';
+  g.fillStyle='#0d1126';g.font='700 20px system-ui,Arial,sans-serif';g.fillText('NOTE',x+cw/2+12,y+104);
+  g.font='900 92px system-ui,Segoe UI,Arial,sans-serif';g.lineWidth=10;g.strokeStyle='#0d1126';g.lineJoin='round';const tx=nt==null?'–':nt.toFixed(1);g.strokeText(tx,x+cw/2+12,y+182);g.fillStyle=col;g.fillText(tx,x+cw/2+12,y+182);
+  g.fillStyle='#0d1126';g.font='600 18px system-ui,Arial,sans-serif';g.fillText(p.k+(p.k>1?' matchs':' match'),x+cw/2+12,y+240);
+  // stats
+  rr(x+10,y+262,cw-20,ch-274,10);g.fillStyle='rgba(13,17,38,.88)';g.fill();
+  const S=[['Buts',p.buts],['Passes déc.',p.pd],['Tirs',p.cad+'/'+p.tirs],['Passes',p.pok+'/'+p.pas],['Interc.',p.inter],['Tacles',p.tac]];
+  S.forEach((s2,j)=>{const yy=y+284+j*23;g.textAlign='left';g.font='600 18px system-ui,Arial,sans-serif';g.fillStyle='#b9c0e6';g.fillText(s2[0],x+22,yy);g.textAlign='right';g.font='800 20px system-ui,Arial,sans-serif';g.fillStyle='#fff';g.fillText(String(s2[1]),x+cw-22,yy)});
+  g.restore();g.lineWidth=2;g.strokeStyle='rgba(0,0,0,.35)';rr(x,y,cw,ch,14);g.stroke()});
+ g.textAlign='right';g.textBaseline='alphabetic';g.fillStyle='rgba(255,255,255,.9)';g.font='600 24px system-ui,Arial,sans-serif';g.fillText('Kirkwood · classement par note moyenne puis buts + passes décisives',W-px,H-34)}
+const rkBlob=()=>new Promise(r=>{const c=$('rkcv');c?c.toBlob(r,'image/png'):r(null)});
+function rkMsg(){const R=rankList(),med=['🥇','🥈','🥉'];return`🏆 **Classement Kirkwood — ${new Date().toLocaleDateString('fr-FR')}**\n\n`+R.map((r,i)=>`${med[i]||'`'+(i+1)+'`'} **${r.n}** ・ **${r.avg==null?'–':r.avg.toFixed(1)}** ・ ⚽ ${r.buts} ・ 🅰️ ${r.pd}`).join('\n')+`\n\n_Coach : Cregan_`}
 function vRk(){const R=rankList(),med=['🥇','🥈','🥉'],txt=rkTxt==null?rkMsg():rkTxt;
  const tb=R.length?`<div class="card sc"><table><tr><th>#</th><th>Joueur</th><th>Note moy.</th><th>Buts</th><th>PD</th><th>Screens</th><th></th></tr>${R.map((r,i)=>`<tr><td>${med[i]||i+1}</td><td>${esc(r.n)}</td><td><b>${r.avg==null?'–':r.avg.toFixed(1)}</b></td><td>${r.buts}</td><td>${r.pd}</td><td>${r.k}</td><td><button class="x" data-act="rkdel" data-id="${r.pid}" title="Retirer">✕</button></td></tr>`).join('')}</table></div>`:'<div class="card"><p>Aucun joueur classé pour l’instant. Dépose les screens de tes joueurs ci-dessus.</p></div>';
- return`<div class="card"><h3>Screens de stats</h3><label class="drop" id="drop">📷 Dépose le screen du tableau de stats (tous les joueurs d’un coup, ou un par joueur), clique ici ou colle avec Ctrl+V<input type="file" id="rpf" accept="image/*" multiple hidden></label><div id="rpl"></div></div>`+tb+`<div class="card"><h3>Message Discord</h3><textarea id="rkmsg" rows="${Math.min(16,R.length+6)}"${R.length?'':' disabled'}>${esc(txt)}</textarea><div class="bar" style="margin-top:10px"><button class="b" data-act="rkreg">Régénérer</button><button class="b" data-act="rkval"${R.length?'':' disabled'}>✅ Valider l’envoi</button><button class="x" data-act="rkclr">${pend==='rkclr'?'Confirmer ?':'Vider le classement'}</button></div><p class="mt" id="rknt" style="text-align:left"></p><p class="mt" style="text-align:left">Classement : note moyenne, puis buts + passes décisives. « Valider » envoie le message sur Discord (sinon il est copié).</p></div>`+hkCard('rk')}
+ return`<div class="card"><h3>Screens de stats</h3><label class="drop" id="drop">📷 Dépose le screen du tableau de stats (tous les joueurs d’un coup, ou un par joueur), clique ici ou colle avec Ctrl+V<input type="file" id="rpf" accept="image/*" multiple hidden></label><div id="rpl"></div></div>`+tb+(R.length?`<div class="card"><h3>Image du classement</h3><canvas id="rkcv" style="width:100%;height:auto;border-radius:12px;display:block;margin-bottom:10px"></canvas><div class="bar"><button class="b" data-act="rkpng">Télécharger l’image</button></div></div>`:'')+`<div class="card"><h3>Message Discord</h3><textarea id="rkmsg" rows="${Math.min(16,R.length+6)}"${R.length?'':' disabled'}>${esc(txt)}</textarea><div id="rkpv">${pvEmb(rkEmbed(txt))}</div><div class="bar" style="margin-top:10px"><button class="b" data-act="rkreg">Régénérer</button><button class="b" data-act="rkval"${R.length?'':' disabled'}>✅ Valider l’envoi</button><button class="x" data-act="rkclr">${pend==='rkclr'?'Confirmer ?':'Vider le classement'}</button></div><p class="mt" id="rknt" style="text-align:left"></p><p class="mt" style="text-align:left">Classement : note moyenne, puis buts + passes décisives. « Valider » envoie le message sur Discord (sinon il est copié).</p></div>`+hkCard('rk')}
 const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/\bmvp\b/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const ALIAS={natureza:'rio'};
 function matchPl(nom){let x=nrm(nom);x=ALIAS[x]||x;if(!x)return null;const tk=x.split(' ');let p=P.players.find(p=>nrm(p.n)===x);if(!p)p=P.players.find(p=>{const y=nrm(p.n);return y.length>2&&tk.includes(y)});if(!p){const lv=(a,b)=>{const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let pr=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,pr+(a[i-1]===b[j-1]?0:1));pr=t}}return m[b.length]};
@@ -274,7 +317,13 @@ async function readMd(file){MD.file=file;if(!sample){mdState('Lecture automatiqu
   MD.msg='✓ Lu, vérifie le score et les équipes.';render()}
  catch(e){mdState(errTxt(e))}}
 const hkCard=k=>`<div class="card"><h3>Webhook Discord</h3><input class="nt" type="password" data-hk="${k}" placeholder="https://discord.com/api/webhooks/…" value="${esc(C.hk[k]||'')}"><p class="mt" style="text-align:left">${C.hk[k]?'✅ Webhook enregistré (visible par toi seul).':'Colle l’URL du webhook du salon pour envoyer directement.'}</p></div>`;
-async function sendHook(url,content,blob,name){if(!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url||''))return{ok:false,why:'nohook'};try{let r;if(blob){const f=new FormData();f.append('payload_json',JSON.stringify({content,attachments:[{id:0,filename:name}]}));f.append('files[0]',blob,name);r=await fetch(url,{method:'POST',body:f})}else r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content})});return r.ok?{ok:true}:{ok:false,why:'http'+r.status}}catch(e){return{ok:false,why:'net'}}}
+async function sendHook(url,content,blob,name,embed){if(!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(url||''))return{ok:false,why:'nohook'};
+ let why='net';
+ try{let r;if(blob){const e=embed?Object.assign({},embed,{image:{url:'attachment://'+name}}):null,pj={attachments:[{id:0,filename:name}]};if(e)pj.embeds=[e];else pj.content=content;const f=new FormData();f.append('payload_json',JSON.stringify(pj));f.append('files[0]',blob,name);r=await fetch(url,{method:'POST',body:f})}
+  else r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(embed?{embeds:[embed]}:{content})});
+  if(r.ok)return{ok:true};why='http'+r.status}catch(e){}
+ if(mcp){try{await mcp.callTool('Zapier','execute_zapier_write_action',{selected_api:'WebHookCLIAPI',action:'post',tool_name:'webhooks_by_zapier_post',params:{url,payload_type:'json',data:{content},extract_variables:'no'}});return{ok:true,txt:!!blob,plain:true}}catch(e){why+=' / zapier-'+((e&&e.code)||'err')}}
+ return{ok:false,why}}
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){try{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e2){return false}}}
 async function saveBlob(name,blob){if(dl){try{await dl.save({filename:name,data:blob});return true}catch(e){return false}}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return true}
 const cvBlob=()=>new Promise(r=>$('pc').toBlob(r,'image/png'));
@@ -287,7 +336,7 @@ function render(){const T=TABS();if(!T.some(t=>t[0]===tab))tab='eff';
  $('hs').textContent=coach?'Espace Coach':'Effectif & compositions';$('sub').textContent=coach?'Coach Cregan · effectif, compositions, classement et matchs':'Équipe de Kirkwood · coach Cregan';
  $('nav').innerHTML=T.map(t=>`<button data-act="tab" data-k="${t[0]}"${tab===t[0]?' class="on"':''}>${t[1]}</button>`).join('')+(window.claude?'':`<button data-act="lock" style="margin-left:auto">${coach?'🔓 Verrouiller':'🔒 Accès coach'}</button>`);
  $('app').innerHTML=(lk&&!coach?'<div class="card"><h3>Accès coach</h3><div class="bar"><input id="lkc" type="password" placeholder="Code coach" autocomplete="off"><button class="b" data-act="unlock">Entrer</button></div><p class="mt" id="lkn" style="text-align:left"></p></div>':'')+kpis()+(tab==='eff'?vEff():tab==='cp'?vCp():!coach?'':tab==='rk'?vRk():tab==='mt'?vMt():vSt());
- if(coach&&tab==='mt')drawDraft();if(coach&&tab==='rk')renderRp()}
+ if(coach&&tab==='mt')drawDraft();if(coach&&tab==='rk'){renderRp();const c=$('rkcv');if(c)drawRk(c,rankList())}}
 function addFiles(fs){if(!coach)return;fs=[...fs].filter(f=>/^image\//.test(f.type));if(!fs.length)return;
  if(tab==='rk'){const its=fs.map(f=>({id:'i'+Date.now()+Math.random().toString(36).slice(2,6),file:f,url:URL.createObjectURL(f),rows:[],st:'wait',err:''}));RP.push(...its);renderRp();readAll(its)}
  else if(tab==='mt')readMd(fs[0])}
@@ -315,7 +364,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='rkdel'){C.rk=C.rk.filter(e=>e.pid!==id);rkTxt=null;save('C');render()}
  else if(a==='rkclr'){if(pend==='rkclr'){C.rk=[];rkTxt=null;pend='';save('C');render()}else{pend='rkclr';render()}}
  else if(a==='rkreg'){rkTxt=null;render()}
- else if(a==='rkval'){const t=$('rkmsg').value,ok=await0(copyText(t));ok.then(async v=>{const n=$('rknt');if(n)n.textContent='Envoi…';const h=await sendHook(C.hk.rk,t);if(n)n.textContent=h.ok?'✅ Classement envoyé sur Discord.':(v?'Envoi direct impossible ('+h.why+') : message copié, colle-le dans Discord (Ctrl+V).':'Envoi impossible ('+h.why+') et copie échouée : copie le texte à la main.')})}
+ else if(a==='rkpng'){const bl=await rkBlob();if(bl)await saveBlob('classement-kirkwood.png',bl)}
+ else if(a==='rkval'){const t=$('rkmsg').value,n=$('rknt');if(n)n.textContent='Envoi…';const bl=await rkBlob(),em=rkEmbed(t);if(bl)delete em.description;const h=await sendHook(C.hk.rk,t,bl,'classement-kirkwood.png',em);if(h.ok){if(h.txt){await saveBlob('classement-kirkwood.png',bl);if(n)n.textContent='✅ Classement envoyé (texte). L’image est téléchargée : glisse-la dans le salon.';return}if(n)n.textContent=h.plain?'✅ Classement envoyé (texte simple : le cadre coloré demande l’envoi direct, version GitHub).':'✅ Classement envoyé sur Discord.';return}const c=await copyText(t);if(n)n.textContent='Envoi impossible ('+h.why+') : '+(c?'message copié, colle-le dans Discord (Ctrl+V).':'copie échouée, copie le texte à la main.')}
  else if(a==='tlclr'){const i=+id;C.teams[i].l=i===0?'k':'';save('C');render()}
  else if(a==='mnew'){MD={h:0,a:1,hs:0,as:0,d:today(),comp:'Championnat',sc:'',mvp:'',vid:null,msg:''};render()}
  else if(a==='mload'){const m=C.matches.find(x=>x.id===id);if(m){MD=Object.assign({msg:''},m,{vid:m.id});render()}}
@@ -323,7 +373,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='mval'){if(MD.h===MD.a){const n=$('mdnt');if(n)n.textContent='Choisis deux équipes différentes.';return}
   const r={id:MD.vid||('m'+Date.now()),d:MD.d,h:MD.h,a:MD.a,hs:+MD.hs||0,as:+MD.as||0,comp:MD.comp,sc:MD.sc,mvp:MD.mvp},i=C.matches.findIndex(x=>x.id===r.id);if(i>=0)C.matches[i]=r;else C.matches.push(r);MD.vid=r.id;MD.msg='✅ Match enregistré.';save('C');render()}
  else if(a==='mpng'){const bl=await0(cvBlob());bl.then(x=>x&&saveBlob('kirkwood-match-'+fmtD(MD.d).replace('/','-')+'.png',x))}
- else if(a==='msend'){if(!MD.vid)return;const t=mdMsg(MD),fn='kirkwood-match-'+fmtD(MD.d).replace('/','-')+'.png',n=$('mdnt');if(n)n.textContent='Envoi…';const bl=await cvBlob(),h=await sendHook(C.hk.mt,t,bl,fn);if(h.ok){if(n)n.textContent='✅ Match envoyé sur Discord.';return}const c=await copyText(t);await saveBlob(fn,bl);if(n)n.textContent='Envoi direct impossible ('+h.why+') : '+(c?'message copié et affiche téléchargée, colle-les dans Discord.':'affiche téléchargée, copie du message échouée.')}
+ else if(a==='msend'){if(!MD.vid)return;const t=mdMsg(MD),fn='kirkwood-match-'+fmtD(MD.d).replace('/','-')+'.png',n=$('mdnt');if(n)n.textContent='Envoi…';const bl=await cvBlob(),h=await sendHook(C.hk.mt,t,bl,fn,mdEmbed(MD));if(h.ok){if(h.txt){await saveBlob(fn,bl);if(n)n.textContent='✅ Score envoyé sur Discord (texte). L’affiche est téléchargée : glisse-la dans le salon.';return}if(n)n.textContent='✅ Match envoyé sur Discord.';return}const c=await copyText(t);await saveBlob(fn,bl);if(n)n.textContent='Envoi direct impossible ('+h.why+') : '+(c?'message copié et affiche téléchargée, colle-les dans Discord.':'affiche téléchargée, copie du message échouée.')}
 });
 const await0=p=>Promise.resolve(p);
 document.addEventListener('change',e=>{const t=e.target;
@@ -342,7 +392,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.rp){const it=RP.find(x=>x.id===t.dataset.rp);if(!it)return;const r=(it.rows||[])[+t.dataset.r];if(!r)return;const f=t.dataset.f;if(f==='inc'){r.inc=t.checked;renderRp()}else if(f==='pid')r.pid=t.value;else if(f==='possession')r.d.possession=t.value;else r.d[f]=num(t.value);return}
 });
 function mdUpd(e){const t=e.target,k=t.dataset&&t.dataset.md;if(!k||!coach)return;MD[k]=['h','a'].includes(k)?+t.value:['hs','as'].includes(k)?Math.max(0,parseInt(t.value,10)||0):t.value;drawDraft()}
-document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('lst').innerHTML=lst()}else if(e.target.id==='rkmsg')rkTxt=e.target.value;else mdUpd(e)});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('lst').innerHTML=lst()}else if(e.target.id==='rkmsg'){rkTxt=e.target.value;const pv=$('rkpv');if(pv)pv.innerHTML=pvEmb(rkEmbed(rkTxt))}else mdUpd(e)});
 document.addEventListener('change',mdUpd);
 document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('.drop'))e.preventDefault()});
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('.drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
@@ -350,7 +400,7 @@ document.addEventListener('paste',e=>{if(!coach)return;const fs=[...(e.clipboard
 render();
 (async()=>{if(!window.claude){setSt('Données enregistrées sur cet appareil');return}
  try{const u=await claude.use('user').catch(()=>null);coach=!!(u&&await u.canEdit())}catch(e){coach=false}
- try{const [db,as,sa,d]=await Promise.all(['db','assets','sample','downloads'].map(n=>claude.use(n).catch(()=>null)));assets=as;sample=sa;dl=d;
+ try{const [db,as,sa,d,mc]=await Promise.all(['db','assets','sample','downloads','mcp'].map(n=>claude.use(n).catch(()=>null)));assets=as;sample=sa;dl=d;mcp=mc;
   if(db){refP=db.doc('club/state');refP.onSnapshot(s=>{if(s.exists){const x=normP(JSON.parse(JSON.stringify(s.data())));if(!dirty.size&&stable(x)!==stable(P)){P=x;render()}}setSt('Synchronisé ✓')},()=>setSt('Mode local'));
    if(coach){refC=db.doc('coach/state');refC.onSnapshot(s=>{if(s.exists){const x=normC(JSON.parse(JSON.stringify(s.data())));if(!dirty.size&&stable(x)!==stable(C)){C=x;render()}}},()=>setSt('Mode local'))}}
   else setSt('Hors ligne')}catch(e){setSt('Mode local')}
