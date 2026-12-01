@@ -172,7 +172,7 @@ const rkEmbed=t=>({title:'🏆 Classement des joueurs',description:String(t).spl
 const mdEmbed=m=>{const T=C.teams,k=m.h===0||m.a===0,f=m.h===0?+m.hs:+m.as,a=m.h===0?+m.as:+m.hs;return{title:`⚽ ${T[m.h].n} ${m.hs} - ${m.as} ${T[m.a].n}`,description:[`📅 ${fmtD(m.d)} · ${m.comp}`,m.sc?`\n${m.sc}`:'',m.mvp?`\n⭐ **MVP** : ${m.mvp}`:''].join('').trim(),color:!k?0xE8643C:f>a?0x2E9B4F:f<a?0xDD3333:0xD49A00,footer:{text:'Coach Cregan · Kirkwood'},timestamp:new Date().toISOString()}};
 
 async function drawRk(cv,R){const W=1800,cols=6,gap=16,px=64,rows=Math.max(2,Math.ceil(R.length/cols)),cw=(W-px*2-gap*(cols-1))/cols,ch=430,top=210,H=top+rows*(ch+gap)+90;
- cv.width=W;cv.height=H;const g=cv.getContext('2d');
+ const SC=2;cv.width=W*SC;cv.height=H*SC;const g=cv.getContext('2d');g.setTransform(SC,0,0,SC,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  // fond stade de jour
  let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#4f9fe6');gr.addColorStop(.38,'#cfe7ff');gr.addColorStop(.4,'#6e8a62');gr.addColorStop(.46,'#3f9a47');gr.addColorStop(1,'#2d7a35');g.fillStyle=gr;g.fillRect(0,0,W,H);
  g.fillStyle='rgba(255,255,255,.85)';[[260,70,150,34],[420,95,110,26],[1200,60,180,38],[1500,100,120,28]].forEach(c=>{g.beginPath();g.ellipse(c[0],c[1],c[2],c[3],0,0,7);g.fill()});
