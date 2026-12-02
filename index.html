@@ -390,17 +390,52 @@ async function setLogo(i,file){try{const bm=await createImageBitmap(file),s=Math
  const blob=await new Promise(r=>c.toBlob(r,'image/png'));let v;if(assets){v=(await assets.upload(blob)).id}else v=c.toDataURL('image/png');
  C.teams[i].l=v;save('C');render()}catch(e){setSt('Logo refusé (image illisible ou trop lourde)')}}
 /* ---------- Rendu ---------- */
-const TABS=()=>coach?[['eff','Effectif'],['cp','Compositions'],['rk','Classement'],['mt','Matchs'],['st','Statistiques'],['mo','Joueurs du mois']]:[['eff','Effectif'],['cp','Compositions']];
+
+/* ---------- Vidéos (carrousel pour tous) ---------- */
+(function(){try{const st=document.createElement('style');st.textContent=`.vcat{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.vc{border:1px solid var(--line);background:var(--inp);color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}.vc.on{background:var(--acc);border-color:var(--acc);color:#fff}.vst{position:relative;background:#0b1030;border-radius:12px;overflow:hidden}.vst video{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#0b1030}.vnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(10,14,40,.72);color:#fff;font-size:28px;line-height:1;cursor:pointer;z-index:2}.vnav.l{left:8px}.vnav.r{right:8px}.vinfo{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-top:12px;font-size:17px}.vinfo span{color:var(--mut);font-size:14px;white-space:nowrap}.vrow{display:flex;gap:8px;overflow-x:auto;padding:4px 0 6px;scroll-snap-type:x proximity}.vth{flex:0 0 auto;scroll-snap-align:center;border:1px solid var(--line);background:var(--inp);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}.vth.on{background:var(--hd);color:#fff;border-color:var(--hd)}`;document.head.appendChild(st)}catch(e){}})();
+const VCAT=[['all','Toutes'],['tac','Tactiques'],['inz','Inazuma RP'],['mel','La meute']];
+const VID=[
+['1_pressing_haut','tac','Pressing haut','Après une relance adverse, tout le bloc monte et presse en même temps pour récupérer le ballon haut.'],
+['2_corner_defensif','tac','Corner défensif','Défense de zone sur un corner adverse, dégagement de la tête, puis contre rapide avec le joueur resté devant.'],
+['3_relance_gardien','tac','Relance du gardien','Sortir du pressing : le gardien joue court, les défenseurs s’ouvrent et le milieu casse la ligne.'],
+['4_bloc_bas_contre','tac','Bloc bas puis contre','Deux lignes serrées devant le but, on coulisse, on récupère par un tacle puis on contre sur l’aile.'],
+['5_piege_hors_jeu','tac','Piège du hors-jeu','La ligne défensive monte d’un bloc au signal du capitaine pour piéger l’attaquant.'],
+['6_debordement_aile','tac','Débordement sur l’aile','Un défenseur double l’ailier, centre en retrait pour l’attaquant qui arrive lancé.'],
+['7_coup_franc','tac','Coup franc direct','Un joueur passe au-dessus du ballon pour tromper le mur, l’autre frappe par-dessus.'],
+['tactique','tac','Contre-attaque en 4 temps','Récupération, passe en retrait, ouverture, puis centre et frappe.'],
+['I1_tir_combine','inz','Tir combiné à deux','Deux joueurs frappent ensemble dans le même ballon.'],
+['I2_arret_gardien','inz','Arrêt spécial du gardien','Le gardien contre un tir spécial avec sa technique, puis relance longue pour le contre.'],
+['I3_mur_defensif','inz','Mur défensif à trois','Trois défenseurs forment un mur devant le but pour stopper un gros tir.'],
+['I4_dribble_special','inz','Dribble spécial','Une technique de dribble pour battre deux défenseurs sur l’aile.'],
+['I5_piege_tactique','inz','Piège tactique','On laisse un couloir ouvert pour attirer l’adversaire, puis on referme le piège et on contre.'],
+['I6_tir_a_trois','inz','Tir à trois sur coup franc','Trois joueurs en triangle autour du ballon balayent le mur.'],
+['I7_formation_offensive','inz','Formation offensive 3-4-3','Quand on est menés, on passe du 4-4-2 au 3-4-3 pour étirer la défense adverse.'],
+['M1_melee_milieu','mel','Mêlée au milieu','Ballon libre : tout le monde fonce, mais un joueur reste libre sur l’aile pour profiter de l’espace.'],
+['M2_changement_aile','mel','Changement d’aile','La meute suit le ballon d’un côté : changement d’aile pour trouver le joueur seul.'],
+['M3_rebond_but','mel','Rebond devant le but','Après le rebond du gardien, tout le monde court au ballon, puis dégagement vers le joueur parti seul.'],
+['M4_course_degagement','mel','Course après le dégagement','On gagne la course, une touche, et un joueur resté à l’écart finit l’action.'],
+['M5_corner_meute','mel','Corner dans la mêlée','Tout le monde monte, le ballon ressort de la mêlée et un tir spécial conclut.'],
+['M6_aspirer_meute','mel','Technique qui aspire la meute','Une technique attire cinq adversaires sur un joueur pendant que ses coéquipiers restent libres.'],
+['M7_defense_meute','mel','Défense contre la meute','Ne pas suivre la balle : rester en place, bloquer la passe et contrer.']
+].map(a=>({f:a[0],c:a[1],t:a[2],d:a[3]}));
+let vi=0,vc='all';
+const vList=()=>VID.filter(v=>vc==='all'||v.c===vc);
+function vVd(){const L=vList();if(vi>=L.length||vi<0)vi=0;const v=L[vi];
+ return`<div class="card"><h3>Vidéos tactiques</h3><div class="vcat">${VCAT.map(c=>`<button class="vc${vc===c[0]?' on':''}" data-act="vcat" data-c="${c[0]}">${c[1]}</button>`).join('')}</div><div class="vst"><button class="vnav l" data-act="vprev" aria-label="Précédente">‹</button><video id="vplayer" src="videos/${v.f}.mp4#t=0.1" controls playsinline preload="metadata"></video><button class="vnav r" data-act="vnext" aria-label="Suivante">›</button></div><div class="vinfo"><b>${esc(v.t)}</b><span>${vi+1} / ${L.length}</span></div><p class="mt" style="text-align:left">${esc(v.d)}</p><div class="vrow">${L.map((x,i)=>`<button class="vth${i===vi?' on':''}" data-act="vgo" data-i="${i}">${i+1}. ${esc(x.t)}</button>`).join('')}</div></div>`}
+const vScroll=()=>{try{document.querySelector('.vth.on').scrollIntoView({inline:'center',block:'nearest'})}catch(e){}};
+try{document.addEventListener('keydown',e=>{if(tab!=='vd'||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;const n=vList().length;if(e.key==='ArrowRight'){vi=(vi+1)%n;render();vScroll()}else if(e.key==='ArrowLeft'){vi=(vi-1+n)%n;render();vScroll()}})}catch(e){}
+const TABS=()=>coach?[['eff','Effectif'],['cp','Compositions'],['vd','Vidéos'],['rk','Classement'],['mt','Matchs'],['st','Statistiques'],['mo','Joueurs du mois']]:[['eff','Effectif'],['cp','Compositions'],['vd','Vidéos']];
 function render(){const T=TABS();if(!T.some(t=>t[0]===tab))tab='eff';
  $('hs').textContent=coach?'Espace Coach':'Effectif & compositions';$('sub').textContent=coach?'Coach Cregan · effectif, compositions, classement et matchs':'Équipe de Kirkwood · coach Cregan';
  $('nav').innerHTML=T.map(t=>`<button data-act="tab" data-k="${t[0]}"${tab===t[0]?' class="on"':''}>${t[1]}</button>`).join('')+(window.claude?'':`<button data-act="lock" style="margin-left:auto">${coach?'🔓 Verrouiller':'🔒 Accès coach'}</button>`);
- $('app').innerHTML=(lk&&!coach?'<div class="card"><h3>Accès coach</h3><div class="bar"><input id="lkc" type="password" placeholder="Code coach" autocomplete="off"><button class="b" data-act="unlock">Entrer</button></div><p class="mt" id="lkn" style="text-align:left"></p></div>':'')+kpis()+(tab==='eff'?vEff():tab==='cp'?vCp():!coach?'':tab==='rk'?vRk():tab==='mt'?vMt():tab==='mo'?vMo():vSt());
+ $('app').innerHTML=(lk&&!coach?'<div class="card"><h3>Accès coach</h3><div class="bar"><input id="lkc" type="password" placeholder="Code coach" autocomplete="off"><button class="b" data-act="unlock">Entrer</button></div><p class="mt" id="lkn" style="text-align:left"></p></div>':'')+kpis()+(tab==='eff'?vEff():tab==='cp'?vCp():tab==='vd'?vVd():!coach?'':tab==='rk'?vRk():tab==='mt'?vMt():tab==='mo'?vMo():vSt());
  if(coach&&tab==='mt')drawDraft();if(coach&&tab==='rk'){renderRp();const c=$('rkcv');if(c)drawRk(c,rankList())}if(coach&&tab==='mo'){const c=$('mocv');if(c)drawMo(c,moData())}}
 function addFiles(fs){if(!coach)return;fs=[...fs].filter(f=>/^image\//.test(f.type));if(!fs.length)return;
  if(tab==='rk'){const its=fs.map(f=>({id:'i'+Date.now()+Math.random().toString(36).slice(2,6),file:f,url:URL.createObjectURL(f),rows:[],st:'wait',err:''}));RP.push(...its);renderRp();readAll(its)}
  else if(tab==='mt')readMd(fs[0])}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
  if(a==='tab'){tab=b.dataset.k;render();return}
+ if(a==='vprev'||a==='vnext'||a==='vgo'||a==='vcat'){const n=vList().length;if(a==='vcat'){vc=b.dataset.c;vi=0}else if(a==='vgo')vi=+b.dataset.i;else vi=(vi+(a==='vnext'?1:-1)+n)%n;render();vScroll();return}
  if(a==='lock'){if(coach){coach=false;lk=false;try{localStorage.removeItem('kwc')}catch(e){}}else lk=!lk;render();return}
  if(a==='unlock'){const v=($('lkc')||{}).value||'',h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.trim())),x=[...new Uint8Array(h)].map(n=>n.toString(16).padStart(2,'0')).join('');if(x===KH){coach=true;lk=false;try{localStorage.setItem('kwc',KH)}catch(e){}render()}else{const n=$('lkn');if(n)n.textContent='Code incorrect.'}return}
  if(!coach)return;
