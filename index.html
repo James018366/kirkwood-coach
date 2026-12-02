@@ -119,7 +119,7 @@ try{if(!window.claude){coach=localStorage.getItem('kwc')===KH;const l=JSON.parse
 const setSt=t=>{const e=$('st');if(e)e.textContent=t};
 function save(...w){w.forEach(x=>dirty.add(x));setSt('Enregistrement…');clearTimeout(tm);tm=setTimeout(flush,500)}
 async function flush(){const ws=[...dirty];dirty.clear();try{
- if(!window.claude){localStorage.setItem('kw2',JSON.stringify({P,C}));setSt('Enregistré sur cet appareil');return}
+ if(!window.claude){if(!coach)return;localStorage.setItem('kw2',JSON.stringify({P,C}));setSt('Enregistré sur cet appareil');return}
  if(!coach)return;
  for(const w of ws){const ref=w==='P'?refP:refC;if(!ref)continue;await ref.set(JSON.parse(JSON.stringify(w==='P'?P:C)))}
  setSt('Enregistré ✓')}catch(e){setSt('Sauvegarde impossible')}}
@@ -167,7 +167,7 @@ function vCp(){const c=getCp(),L=lay(c.f),used=Object.values(c.sl);
  const th=coach?Object.keys(FM).map(f=>{const d=lay(f).map(s=>`<circle cx="${(s.x*1.2).toFixed(1)}" cy="${(s.y*.9).toFixed(1)}" r="3.2" fill="${s.l==='G'?'#f4d03f':'#fff'}"/>`).join('');return`<div class="fm${f===c.f?' on':''}" data-act="fm" data-k="${f}"><svg viewBox="0 0 120 90"><polygon points="15,4 105,4 118,86 2,86" fill="#2f7a34" stroke="#fff" stroke-width="1.5"/>${d}</svg>${f}</div>`}).join(''):'';
  const bench=P.players.filter(p=>!used.includes(p.id)).sort(cmp);
  const top=`<div class="bar"><select id="cs">${P.cp.list.map(x=>`<option value="${x.id}"${x.id===c.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>${coach?`<input id="cn" value="${esc(c.name)}">`:''}</div>`+(coach?`<div class="bar"><button class="b" data-act="cnew">+ Nouvelle composition</button><button class="b" data-act="cclr">Vider</button><button class="b" data-act="cdel">${pend==='cdel'?'Confirmer ?':'Supprimer'}</button></div>`:'');
- return`<div class="card">${top}<div class="cpw"><div class="lf"><div class="stadium"><div class="hp">${pbg()}${sl}</div></div><div class="big">${c.f}</div></div>${coach?`<div class="fms">${th}</div>`:''}</div><p class="mt">Titulaires : ${used.length}/11${coach?' · touche un maillot pour choisir le joueur':''}</p><div class="gh">Remplaçants (${bench.length})</div><div class="bn">${bench.map(p=>`<span>${esc(p.n)} · ${p.p}</span>`).join('')}</div></div>`}
+ return pubCard()+`<div class="card">${top}<div class="cpw"><div class="lf"><div class="stadium"><div class="hp">${pbg()}${sl}</div></div><div class="big">${c.f}</div></div>${coach?`<div class="fms">${th}</div>`:''}</div><p class="mt">Titulaires : ${used.length}/11${coach?' · touche un maillot pour choisir le joueur':''}</p><div class="gh">Remplaçants (${bench.length})</div><div class="bn">${bench.map(p=>`<span>${esc(p.n)} · ${p.p}</span>`).join('')}</div></div>`}
 /* ---------- Classement (coach) ---------- */
 const RF=[['note','Note'],['buts','Buts'],['pd','PD'],['tirs','Tirs'],['cadres','Cadrés'],['tech','Tech.'],['pt','PT'],['passes_ok','Passes OK'],['passes','Passes'],['arrets','Arrêts'],['inter','Interc.'],['tacles','Tacles'],['contres','Contres'],['dribbles','Dribbles'],['dist','Dist. m']];
 const cleanRk=d=>{const o={};RF.forEach(f=>o[f[0]]=d?num(d[f[0]]):null);o.possession=d&&d.possession!=null?String(d.possession):'';return o};
@@ -425,6 +425,7 @@ function efData(){return EFG.map(([g,t,cl,nm])=>{const L=P.players.filter(p=>grp
 const efEmbed=()=>({title:'📋 Effectif de Kirkwood',description:((capOf()?`🎖️ **Capitaine : ${capOf().n}**\n`:'')+efData().map(d=>`**${d.nm} (${d.L.length})** : `+d.L.map(p=>(p.c?'⭐ ':'')+p.n).join(', ')).join('\n')).slice(0,4000),color:0xFF6A3D,footer:{text:'Coach Cregan · Kirkwood'},timestamp:new Date().toISOString()});
 const efCard=()=>`<div class="card"><h3>Image de l’effectif</h3><canvas id="efcv" style="width:100%;max-width:520px;height:auto;border-radius:12px;display:block;margin:0 auto 10px"></canvas><div class="bar"><button class="b" data-act="efpng">Télécharger l’image</button><button class="b" data-act="efsend">Envoyer sur Discord</button></div><p class="mt" id="efnt" style="text-align:left"></p><input class="nt" type="password" data-hk="ef" placeholder="Webhook Discord de l’effectif (sinon : celui du classement)" value="${esc(C.hk.ef||'')}"><p class="mt" style="text-align:left">${C.hk.ef?'✅ Webhook enregistré.':'Vide : le webhook du classement est utilisé.'} L’image reprend l’effectif actuel : change les postes ou ★ chef dans la liste ci-dessus.</p></div>`;
 const vEff=()=>vEff0()+(coach?efCard():'');
+const pubCard=()=>!window.claude&&coach?`<div class="card"><h3>Publier pour les visiteurs</h3><p class="mt" style="text-align:left">Sur GitHub, chaque appareil garde ses propres données. Pour que les visiteurs voient tes compositions et ton effectif : télécharge le fichier, puis remplace <b>club.json</b> dans ton dépôt, à côté de index.html.</p><div class="bar"><button class="b" data-act="pubdl">Télécharger club.json</button></div></div>`:'';
 async function drawEf(cv){const W=1024,H=1536,SC=2,F='system-ui,Segoe UI,Arial,sans-serif';cv.width=W*SC;cv.height=H*SC;const g=cv.getContext('2d');g.setTransform(SC,0,0,SC,0,0);g.imageSmoothingQuality='high';
  let bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#10153a');bg.addColorStop(1,'#1b2257');g.fillStyle=bg;g.fillRect(0,0,W,H);
  g.save();g.strokeStyle='rgba(255,255,255,.035)';g.lineWidth=14;for(let x=-H;x<W+H;x+=44){g.beginPath();g.moveTo(x,0);g.lineTo(x+H,H);g.stroke()}g.restore();
@@ -495,8 +496,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  if(a==='trcat'){trf=b.dataset.c;render();return}
  if(a==='tovid'){const i=VID.findIndex(v=>v.f===b.dataset.f);vc='all';vi=Math.max(0,i);tab='vd';render();vScroll();try{window.scrollTo(0,0)}catch(e){}return}
  if(a==='vprev'||a==='vnext'||a==='vgo'||a==='vcat'){const n=vList().length;if(a==='vcat'){vc=b.dataset.c;vi=0}else if(a==='vgo')vi=+b.dataset.i;else vi=(vi+(a==='vnext'?1:-1)+n)%n;render();vScroll();return}
- if(a==='lock'){if(coach){coach=false;lk=false;try{localStorage.removeItem('kwc')}catch(e){}}else lk=!lk;render();return}
- if(a==='unlock'){const v=($('lkc')||{}).value||'',h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.trim())),x=[...new Uint8Array(h)].map(n=>n.toString(16).padStart(2,'0')).join('');if(x===KH){coach=true;lk=false;try{localStorage.setItem('kwc',KH)}catch(e){}render()}else{const n=$('lkn');if(n)n.textContent='Code incorrect.'}return}
+ if(a==='lock'){if(coach){coach=false;lk=false;try{localStorage.removeItem('kwc')}catch(e){}location.reload();return}else lk=!lk;render();return}
+ if(a==='unlock'){const v=($('lkc')||{}).value||'',h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v.trim())),x=[...new Uint8Array(h)].map(n=>n.toString(16).padStart(2,'0')).join('');if(x===KH){coach=true;lk=false;try{localStorage.setItem('kwc',KH)}catch(e){}location.reload();return}else{const n=$('lkn');if(n)n.textContent='Code incorrect.'}return}
  if(!coach)return;
  const pl=P.players.find(p=>p.id===id);
  if(a==='sort'){const k=b.dataset.k;sd=sk===k?-sd:(k==='n'||k==='p'?1:-1);sk=k;render()}
@@ -521,6 +522,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='rkclr'){if(pend==='rkclr'){C.rk=[];rkTxt=null;pend='';save('C');render()}else{pend='rkclr';render()}}
  else if(a==='rkreg'){rkTxt=null;render()}
  else if(a==='rptxt'){const ta=$('rptxt'),n=addTxt(ta?ta.value:'');const m=$('rptn');if(m)m.textContent=n?n+' ligne'+(n>1?'s lues':' lue')+' : vérifie-les plus haut puis ajoute.':'Aucune ligne reconnue : une ligne = nom puis 14 valeurs (B PD TIR TEC PT PASS ARR INT TAC CTR DRB POSS DIST NOTE).';if(n&&ta)ta.value=''}
+ else if(a==='pubdl'){const bl=new Blob([JSON.stringify({players:P.players,cp:P.cp,cap:P.cap||''})],{type:'application/json'});await saveBlob('club.json',bl)}
  else if(a==='efpng'){const bl=await efBlob();if(bl)await saveBlob('effectif-kirkwood.png',bl)}
  else if(a==='efsend'){const n=$('efnt'),bl=await efBlob();if(n)n.textContent='Envoi…';const em=efEmbed(),txt=em.description;if(bl)delete em.description;const h=await sendHook(C.hk.ef||C.hk.rk,txt,bl,'effectif-kirkwood.png',em);if(h.ok){if(h.txt&&bl){await saveBlob('effectif-kirkwood.png',bl);if(n)n.textContent='✅ Envoyé (texte). L’image est téléchargée : glisse-la dans le salon.';return}if(n)n.textContent='✅ Effectif envoyé sur Discord.';return}const c=await copyText(txt);if(n)n.textContent='Envoi impossible ('+h.why+') : '+(c?'texte copié, colle-le dans Discord.':'copie échouée.')}
  else if(a==='mopng'){const bl=await moBlob();if(bl)await saveBlob('joueurs-du-mois.png',bl)}
@@ -560,7 +562,12 @@ document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('
 document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('.drop');if(d){e.preventDefault();addFiles(e.dataTransfer.files)}});
 document.addEventListener('paste',e=>{if(!coach)return;const fs=[...(e.clipboardData&&e.clipboardData.files||[])];if(fs.length&&(tab==='rk'||tab==='mt')){e.preventDefault();addFiles(fs)}});
 render();
-(async()=>{if(!window.claude){setSt('Données enregistrées sur cet appareil');return}
+const PUB={"players":[{"c":true,"id":"p0","n":"Soma","p":"G"},{"c":false,"id":"p1","n":"Gigi","p":"G"},{"c":true,"id":"p2","n":"Yuuta","p":"DC"},{"c":false,"id":"p3","n":"Panda","p":"DC"},{"c":false,"id":"p4","n":"Sato","p":"DC"},{"c":false,"id":"p5","n":"JoJo","p":"DD"},{"c":false,"id":"p6","n":"Mortipha","p":"DG"},{"c":false,"id":"p7","n":"Mante","p":"DEF"},{"c":true,"id":"p8","n":"Rio","p":"MOC"},{"c":false,"id":"p9","n":"Fernando","p":"MC"},{"c":false,"id":"p10","n":"zebo","p":"MG"},{"c":false,"id":"p11","n":"Biggy","p":"MDC"},{"c":false,"id":"p12","n":"Ricardo","p":"MDC"},{"c":false,"id":"p13","n":"Tenma","p":"MIL"},{"c":true,"id":"p14","n":"Shiyu","p":"BU"},{"c":false,"id":"p15","n":"Sally","p":"AD"},{"c":false,"id":"p16","n":"Zakio","p":"AG"},{"c":false,"id":"p17","n":"Ziggy","p":"ATT"},{"c":false,"id":"p18","n":"Finny","p":"ATT"},{"c":false,"id":"p19","n":"Shai","p":"MIL"},{"c":false,"id":"p20","n":"Céasar","p":"MIL"}],"cp":{"list":[{"f":"4-2-3-1","id":"c0","name":"Équipe A","sl":{}}]},"cap":"p6"};
+(async()=>{if(!window.claude){
+  if(coach){setSt('Données enregistrées sur cet appareil');return}
+  let j=null;try{const x=await fetch('club.json?v='+Date.now(),{cache:'no-store'});if(x.ok)j=await x.json()}catch(e){}
+  if(!j||!Array.isArray((j.P||j).players))j=PUB;
+  P=normP(j.P||j);const sel=P.cp&&P.cp.list&&P.cp.list[0];if(sel&&!P.cp.list.some(x=>x.id===curCp))curCp=sel.id;render();setSt('');return}
  try{const u=await claude.use('user').catch(()=>null);coach=!!(u&&await u.canEdit())}catch(e){coach=false}
  try{const [db,as,sa,d,mc]=await Promise.all(['db','assets','sample','downloads','mcp'].map(n=>claude.use(n).catch(()=>null)));assets=as;sample=sa;dl=d;mcp=mc;
   if(db){refP=db.doc('club/state');refP.onSnapshot(s=>{if(s.exists){const x=normP(JSON.parse(JSON.stringify(s.data())));if(!dirty.size&&stable(x)!==stable(P)){P=x;render()}}setSt('Synchronisé ✓')},()=>setSt('Mode local'));
