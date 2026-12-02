@@ -101,9 +101,9 @@ const ORD=['G','DG','DC','DD','DEF','MDC','MG','MC','MOC','MD','MIL','AG','BU','
 const cmp=(a,b)=>ORD.indexOf(a.p)-ORD.indexOf(b.p)||(b.c-a.c)||a.n.localeCompare(b.n);
 const DEF=[['Soma','G',1],['Gigi','G'],['Yuuta','DC',1],['Panda','DC'],['Sato','DC'],['JoJo','DD'],['Mortipha','DG'],['Mante','DEF'],['Rio','MOC',1],['Fernando','MC'],['zebo','MG'],['Biggy','MDC'],['Ricardo','MDC'],['Tenma','MIL'],['Shiyu','BU',1],['Sally','AD'],['Zakio','AG'],['Ziggy','ATT'],['Finny','ATT'],['Shai','MIL'],['Céasar','MIL']];
 const mkP=()=>({players:DEF.map((r,i)=>({id:'p'+i,n:r[0],p:r[1],c:!!r[2]})),cp:null});
-const mkC=()=>({hk:{rk:'',mt:'',mo:''},st:{},nt:{},matches:[],rk:[],teams:Array.from({length:14},(_,i)=>({n:i?'Équipe '+(i+1):'Kirkwood',l:i?'':'k'}))});
+const mkC=()=>({hk:{rk:'',mt:'',mo:'',ef:''},st:{},nt:{},matches:[],rk:[],teams:Array.from({length:14},(_,i)=>({n:i?'Équipe '+(i+1):'Kirkwood',l:i?'':'k'}))});
 const normP=d=>{const b=mkP();d=Object.assign(b,d||{});if(!Array.isArray(d.players))d.players=b.players;return d};
-const normC=d=>{const b=mkC();d=Object.assign(b,d||{});if(!Array.isArray(d.teams))d.teams=b.teams;while(d.teams.length<14)d.teams.push({n:'Équipe '+(d.teams.length+1),l:''});if(!Array.isArray(d.matches))d.matches=[];if(!Array.isArray(d.rk))d.rk=[];d.st=d.st||{};d.nt=d.nt||{};d.hk=Object.assign({rk:'',mt:'',mo:''},d.hk||{});return d};
+const normC=d=>{const b=mkC();d=Object.assign(b,d||{});if(!Array.isArray(d.teams))d.teams=b.teams;while(d.teams.length<14)d.teams.push({n:'Équipe '+(d.teams.length+1),l:''});if(!Array.isArray(d.matches))d.matches=[];if(!Array.isArray(d.rk))d.rk=[];d.st=d.st||{};d.nt=d.nt||{};d.hk=Object.assign({rk:'',mt:'',mo:'',ef:''},d.hk||{});return d};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
@@ -137,7 +137,7 @@ function kpis(){if(!coach)return`<div class="kp"><div class="k"><b>${P.players.l
 const rowV=p=>`<div class="r"><span class="stv">${p.c?'★':''}</span><span class="n">${esc(p.n)}</span><span class="chip2">${p.p}</span><span class="pl">${POS[p.p]||''}</span></div>`;
 const rowC=p=>`<div class="r"><button class="st${p.c?' on':''}" data-act="chef" data-id="${p.id}" title="Chef de poste">★</button><span class="n">${esc(p.n)}</span><select data-pos="${p.id}">${opts(p.p)}</select><input class="nt" data-note="${p.id}" placeholder="Note du coach…" value="${esc(C.nt[p.id]||'')}"><button class="x" data-act="del" data-id="${p.id}" title="Supprimer">${pend===p.id?'Confirmer ?':'✕'}</button></div>`;
 function lst(){const s=q.toLowerCase();let h='';GR.forEach((g,i)=>{const L=P.players.filter(p=>grp(p.p)===i&&(fl==='all'||fl==i)&&p.n.toLowerCase().includes(s)).sort(cmp);if(!L.length)return;h+=`<div class="gh">${g} (${L.length})</div>`+L.map(p=>coach?rowC(p):rowV(p)).join('')});return h||'<p>Aucun joueur.</p>'}
-function vEff(){return`<div class="card"><div class="bar"><input id="q" placeholder="Rechercher un joueur…" value="${esc(q)}"><select id="fl"><option value="all">Tous les postes</option>${GR.map((g,i)=>`<option value="${i}"${fl==i?' selected':''}>${g}</option>`).join('')}</select></div><div id="lst">${lst()}</div></div>`+(coach?`<div class="card"><h3>Ajouter un joueur</h3><div class="bar"><input id="nn" placeholder="Nom"><select id="np">${opts('MC')}</select><button class="b" data-act="add">Ajouter</button></div></div>`:'')}
+function vEff0(){return`<div class="card"><div class="bar"><input id="q" placeholder="Rechercher un joueur…" value="${esc(q)}"><select id="fl"><option value="all">Tous les postes</option>${GR.map((g,i)=>`<option value="${i}"${fl==i?' selected':''}>${g}</option>`).join('')}</select></div><div id="lst">${lst()}</div></div>`+(coach?`<div class="card"><h3>Ajouter un joueur</h3><div class="bar"><input id="nn" placeholder="Nom"><select id="np">${opts('MC')}</select><button class="b" data-act="add">Ajouter</button></div></div>`:'')}
 /* ---------- Statistiques (coach) ---------- */
 const SCOL=[['n','Joueur'],['p','Poste'],['m','MJ'],['g','B'],['a','PD'],['tir','TIR'],['tec','TEC'],['pt','PT'],['pass','PASS'],['arr','ARR'],['int','INT'],['tac','TAC'],['ctr','CTR'],['drb','DRB'],['poss','POSS'],['dist','DIST'],['s','NOTE'],['y','🟨'],['r','🟥']];
 const mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
@@ -417,12 +417,45 @@ function vVd(){const L=vList();if(vi>=L.length||vi<0)vi=0;const v=L[vi];
  return`<div class="card"><h3>Vidéos tactiques</h3><div class="vst"><button class="vnav l" data-act="vprev" aria-label="Précédente">‹</button><video id="vplayer" src="videos/${v.f}.mp4#t=0.1" controls playsinline preload="metadata"></video><button class="vnav r" data-act="vnext" aria-label="Suivante">›</button></div><div class="vinfo"><b>${esc(v.t)}</b><span>${vi+1} / ${L.length}</span></div><p class="mt" style="text-align:left">${esc(v.d)}</p><div class="vrow">${L.map((x,i)=>`<button class="vth${i===vi?' on':''}" data-act="vgo" data-i="${i}">${i+1}. ${esc(x.t)}</button>`).join('')}</div></div>`}
 const vScroll=()=>{try{document.querySelector('.vth.on').scrollIntoView({inline:'center',block:'nearest'})}catch(e){}};
 try{document.addEventListener('keydown',e=>{if(tab!=='vd'||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;const n=vList().length;if(e.key==='ArrowRight'){vi=(vi+1)%n;render();vScroll()}else if(e.key==='ArrowLeft'){vi=(vi-1+n)%n;render();vScroll()}})}catch(e){}
+
+/* ---------- Effectif → image + Discord ---------- */
+const EFG=[[0,'GARDIENS','Chef Gardien','Gardiens'],[2,'MILIEUX','Chef Milieu','Milieux'],[1,'DÉFENSEURS','Chef Défense','Défenseurs'],[3,'ATTAQUANTS','Chef Attaque','Attaquants']];
+function efData(){return EFG.map(([g,t,cl,nm])=>{const L=P.players.filter(p=>grp(p.p)===g).sort((a,b)=>(b.c?1:0)-(a.c?1:0)||ORD.indexOf(a.p)-ORD.indexOf(b.p)||a.n.localeCompare(b.n));return{g,t,cl,nm,L,chef:L.length&&L[0].c?L[0]:null}})}
+const efEmbed=()=>({title:'📋 Effectif de Kirkwood',description:efData().map(d=>`**${d.nm} (${d.L.length})** : `+d.L.map(p=>(p.c?'⭐ ':'')+p.n).join(', ')).join('\n').slice(0,4000),color:0xFF6A3D,footer:{text:'Coach Cregan · Kirkwood'},timestamp:new Date().toISOString()});
+const efCard=()=>`<div class="card"><h3>Image de l’effectif</h3><canvas id="efcv" style="width:100%;max-width:520px;height:auto;border-radius:12px;display:block;margin:0 auto 10px"></canvas><div class="bar"><button class="b" data-act="efpng">Télécharger l’image</button><button class="b" data-act="efsend">Envoyer sur Discord</button></div><p class="mt" id="efnt" style="text-align:left"></p><input class="nt" type="password" data-hk="ef" placeholder="Webhook Discord de l’effectif (sinon : celui du classement)" value="${esc(C.hk.ef||'')}"><p class="mt" style="text-align:left">${C.hk.ef?'✅ Webhook enregistré.':'Vide : le webhook du classement est utilisé.'} L’image reprend l’effectif actuel : change les postes ou ★ chef dans la liste ci-dessus.</p></div>`;
+const vEff=()=>vEff0()+(coach?efCard():'');
+async function drawEf(cv){const W=1024,H=1536,SC=2,F='system-ui,Segoe UI,Arial,sans-serif';cv.width=W*SC;cv.height=H*SC;const g=cv.getContext('2d');g.setTransform(SC,0,0,SC,0,0);g.imageSmoothingQuality='high';
+ let bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#10153a');bg.addColorStop(1,'#1b2257');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ g.save();g.strokeStyle='rgba(255,255,255,.035)';g.lineWidth=14;for(let x=-H;x<W+H;x+=44){g.beginPath();g.moveTo(x,0);g.lineTo(x+H,H);g.stroke()}g.restore();
+ g.fillStyle='#ff6a3d';g.fillRect(0,0,W,12);g.fillStyle='#c4dc5a';g.fillRect(0,12,W,5);g.fillStyle='#c4dc5a';g.fillRect(0,H-17,W,5);g.fillStyle='#ff6a3d';g.fillRect(0,H-12,W,12);
+ const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+ const lg=await loadImg(KLOGO);if(lg){const k=Math.min(230/lg.width,230/lg.height),w=lg.width*k,h=lg.height*k;g.drawImage(lg,W/2-w/2,56+(230-h)/2,w,h)}
+ g.textAlign='center';g.textBaseline='alphabetic';g.font='900 128px '+F;g.fillStyle='#8a2d12';g.fillText('KIRKWOOD',W/2+5,419);g.fillStyle='#c4dc5a';g.fillText('KIRKWOOD',W/2,414);
+ g.font='700 40px '+F;g.fillStyle='#fff';g.fillText('EFFECTIF',W/2,474);g.fillStyle='#ff6a3d';g.fillRect(60,459,250,3);g.fillRect(714,459,250,3);
+ const D=efData(),px=50,cw=445,gap=33,top=532,bot=1330,pg=28;
+ const mx=Math.max(...D.map(d=>d.L.length));let rh=Math.min(40,Math.floor((bot-top-pg-2*(66+26))/(mx+Math.max(D[0].L.length,D[3].L.length,1)))); rh=Math.max(26,rh);
+ const hOf=d=>66+16+Math.max(d.L.length,1)*rh+14;
+ const rows=[[D[0],D[1]],[D[2],D[3]]];let y=top;
+ rows.forEach(rw=>{rw.forEach((d,i)=>{const x=px+i*(cw+gap),h=hOf(d);
+   rr(x,y,cw,h,22);g.fillStyle='#121a4d';g.fill();g.lineWidth=4;g.strokeStyle='#ff6a3d';g.stroke();
+   g.save();rr(x,y,cw,h,22);g.clip();g.fillStyle='#ff6a3d';g.fillRect(x,y,cw,66);g.restore();
+   g.textBaseline='middle';g.textAlign='left';g.fillStyle='#fff';g.font='800 34px '+F;g.fillText(d.t,x+22,y+34);g.textAlign='right';g.fillText(String(d.L.length),x+cw-22,y+34);
+   let yy=y+66+10;
+   d.L.forEach((p,j)=>{const cy=yy+rh/2;
+     if(j===0&&p.c){rr(x+12,yy,cw-24,rh+2,10);g.fillStyle='#454f1f';g.fill();g.textAlign='left';g.fillStyle='#c4dc5a';g.font='800 '+Math.round(rh*.62)+'px '+F;g.fillText('★',x+26,cy);g.fillStyle='#c4dc5a';g.fillText(p.n,x+58,cy);g.textAlign='right';g.font='700 '+Math.round(rh*.43)+'px '+F;g.fillText(d.cl,x+cw-24,cy)}
+     else{g.fillStyle='#ff6a3d';g.beginPath();g.arc(x+36,cy,7,0,7);g.fill();g.textAlign='left';g.fillStyle='#fff';g.font='700 '+Math.round(rh*.7)+'px '+F;let nm=p.n,fs=Math.round(rh*.7);while(g.measureText(nm).width>cw-90&&fs>12){fs--;g.font='700 '+fs+'px '+F}g.fillText(nm,x+60,cy)}
+     yy+=rh+(j===0&&p.c?2:0)});
+   d._h=h});
+   y+=Math.max(rw[0]._h,rw[1]._h)+pg});
+ rr(50,1352,924,94,22);g.fillStyle='#454f1f';g.fill();g.lineWidth=5;g.strokeStyle='#c4dc5a';g.stroke();
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#c4dc5a';g.font='900 54px '+F;g.fillText('COACH  CREGAN',W/2,1400)}
+const efBlob=()=>new Promise(r=>{const c=$('efcv');c?c.toBlob(r,'image/png'):r(null)});
 const TABS=()=>coach?[['eff','Effectif'],['cp','Compositions'],['vd','Vidéos'],['rk','Classement'],['mt','Matchs'],['st','Statistiques'],['mo','Joueurs du mois']]:[['eff','Effectif'],['cp','Compositions'],['vd','Vidéos']];
 function render(){const T=TABS();if(!T.some(t=>t[0]===tab))tab='eff';
  $('hs').textContent=coach?'Espace Coach':'Effectif & compositions';$('sub').textContent=coach?'Coach Cregan · effectif, compositions, classement et matchs':'Équipe de Kirkwood · coach Cregan';
  $('nav').innerHTML=T.map(t=>`<button data-act="tab" data-k="${t[0]}"${tab===t[0]?' class="on"':''}>${t[1]}</button>`).join('')+(window.claude?'':`<button data-act="lock" style="margin-left:auto">${coach?'🔓 Verrouiller':'🔒 Accès coach'}</button>`);
  $('app').innerHTML=(lk&&!coach?'<div class="card"><h3>Accès coach</h3><div class="bar"><input id="lkc" type="password" placeholder="Code coach" autocomplete="off"><button class="b" data-act="unlock">Entrer</button></div><p class="mt" id="lkn" style="text-align:left"></p></div>':'')+kpis()+(tab==='eff'?vEff():tab==='cp'?vCp():tab==='vd'?vVd():!coach?'':tab==='rk'?vRk():tab==='mt'?vMt():tab==='mo'?vMo():vSt());
- if(coach&&tab==='mt')drawDraft();if(coach&&tab==='rk'){renderRp();const c=$('rkcv');if(c)drawRk(c,rankList())}if(coach&&tab==='mo'){const c=$('mocv');if(c)drawMo(c,moData())}}
+ if(coach&&tab==='mt')drawDraft();if(coach&&tab==='rk'){renderRp();const c=$('rkcv');if(c)drawRk(c,rankList())}if(coach&&tab==='mo'){const c=$('mocv');if(c)drawMo(c,moData())}if(coach&&tab==='eff'){const c=$('efcv');if(c)drawEf(c)}}
 function addFiles(fs){if(!coach)return;fs=[...fs].filter(f=>/^image\//.test(f.type));if(!fs.length)return;
  if(tab==='rk'){const its=fs.map(f=>({id:'i'+Date.now()+Math.random().toString(36).slice(2,6),file:f,url:URL.createObjectURL(f),rows:[],st:'wait',err:''}));RP.push(...its);renderRp();readAll(its)}
  else if(tab==='mt')readMd(fs[0])}
@@ -454,6 +487,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='rkclr'){if(pend==='rkclr'){C.rk=[];rkTxt=null;pend='';save('C');render()}else{pend='rkclr';render()}}
  else if(a==='rkreg'){rkTxt=null;render()}
  else if(a==='rptxt'){const ta=$('rptxt'),n=addTxt(ta?ta.value:'');const m=$('rptn');if(m)m.textContent=n?n+' ligne'+(n>1?'s lues':' lue')+' : vérifie-les plus haut puis ajoute.':'Aucune ligne reconnue : une ligne = nom puis 14 valeurs (B PD TIR TEC PT PASS ARR INT TAC CTR DRB POSS DIST NOTE).';if(n&&ta)ta.value=''}
+ else if(a==='efpng'){const bl=await efBlob();if(bl)await saveBlob('effectif-kirkwood.png',bl)}
+ else if(a==='efsend'){const n=$('efnt'),bl=await efBlob();if(n)n.textContent='Envoi…';const em=efEmbed(),txt=em.description;if(bl)delete em.description;const h=await sendHook(C.hk.ef||C.hk.rk,txt,bl,'effectif-kirkwood.png',em);if(h.ok){if(h.txt&&bl){await saveBlob('effectif-kirkwood.png',bl);if(n)n.textContent='✅ Envoyé (texte). L’image est téléchargée : glisse-la dans le salon.';return}if(n)n.textContent='✅ Effectif envoyé sur Discord.';return}const c=await copyText(txt);if(n)n.textContent='Envoi impossible ('+h.why+') : '+(c?'texte copié, colle-le dans Discord.':'copie échouée.')}
  else if(a==='mopng'){const bl=await moBlob();if(bl)await saveBlob('joueurs-du-mois.png',bl)}
  else if(a==='mosend'){const d=moData(),n=$('mont'),bl=await moBlob();if(n)n.textContent='Envoi…';const em=moEmbed(d);if(bl)delete em.description;const txt=moEmbed(d).description;const h=await sendHook(C.hk.mo||C.hk.rk,txt,bl,'joueurs-du-mois.png',bl?em:moEmbed(d));if(h.ok){if(h.txt&&bl){await saveBlob('joueurs-du-mois.png',bl);if(n)n.textContent='✅ Envoyé (texte). L’image est téléchargée : glisse-la dans le salon.';return}if(n)n.textContent='✅ Joueurs du mois envoyés sur Discord.';return}const c=await copyText(txt);if(n)n.textContent='Envoi impossible ('+h.why+') : '+(c?'texte copié, colle-le dans Discord.':'copie échouée.')}
  else if(a==='rkpng'){const bl=await rkBlob();if(bl)await saveBlob('classement-kirkwood.png',bl)}
